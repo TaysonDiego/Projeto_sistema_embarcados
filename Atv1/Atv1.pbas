@@ -1,0 +1,151 @@
+program Atv1
+
+dim valor         as integer
+dim recebe        as string[8]
+dim receben       as integer
+dim escrita       as integer
+
+dim milhar        as integer
+dim centena       as integer
+dim dezena        as integer
+dim unidade       as integer
+
+main:
+
+TRISA=%11111111
+TRISC=%00000000
+ANSELH=%00000000
+INTCON=%00000000
+
+TRISB.7 = 0
+TRISB.5 = 1
+
+PORTC = 0
+
+USART_INIT(9600)
+
+Soft_I2C_Config(PORTB,4,6)
+
+escrita = 0x40
+
+valor = 0
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+delay_ms(100)
+
+receben = 0
+
+milhar = 0
+centena = 0
+dezena = 0
+unidade = 0
+
+Usart_Write_Text("DIGITE UM NUMERO DE 0 A 9999 ")
+Usart_Write(13)
+
+
+executa:
+
+if Usart_Data_Ready() > 0 then
+
+    Usart_Read_Text(recebe,"/")
+    receben = StrToInt(recebe)
+
+    if (receben >= 0) and (receben <= 9999) then
+
+        milhar = receben / 1000
+        centena = (receben / 100) mod 10
+        dezena = (receben / 10) mod 10
+        unidade = receben mod 10
+
+        Usart_Write_Text(" Numero enviado: ")
+
+        IntToStr(receben, recebe)
+        Usart_Write_Text(recebe)
+
+        Usart_Write(13)
+
+    else
+
+        Usart_Write_Text(" Digite um numero de 0 a 9999 ")
+        Usart_Write(13)
+
+    end if
+
+    recebe = ""
+
+end if
+
+
+valor = 0
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+valor = milhar or %00010000
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+delay_ms(3)
+
+valor = 0
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+valor = centena or %00100000
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+delay_ms(3)
+
+valor = 0
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+valor = dezena or %01000000
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+delay_ms(3)
+
+valor = 0
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+valor = unidade or %10000000
+
+Soft_I2C_Start
+Soft_I2C_Write(escrita)
+Soft_I2C_Write(valor)
+Soft_I2C_Stop
+
+delay_ms(3)
+
+
+goto executa
+
+end.

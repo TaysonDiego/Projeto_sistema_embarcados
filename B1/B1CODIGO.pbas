@@ -1,0 +1,644 @@
+program B1CODIGO
+
+'================================================
+' DS1307
+' RB4 = SDA
+' RB6 = SCL
+'
+' MAX7219
+' RC7 = DIN
+' RC6 = CLK
+' RC2 = CS
+'================================================
+
+const Seconds_Register = $00
+const Minutes_Register = $01
+const Hours_Register   = $02
+const Week_Register    = $03
+const Days_Register    = $04
+const Month_Register   = $05
+const Year_Register    = $06
+
+dim i as byte
+dim dado as byte
+
+dim segundo as byte
+dim minuto as byte
+dim hora as byte
+
+
+dim diaSemana as byte
+dim dia as byte
+dim mes as byte
+dim ano as byte
+
+dim modo as byte
+dim botao as byte
+dim botaoAnt as byte
+
+'================================================
+' MAX7219
+'================================================
+
+sub procedure MAX_Write(dim endereco as byte, dim valor as byte)
+
+    clearbit(PORTC,2)
+
+    ' Envia endereço
+
+    for i = 0 to 7
+
+        if (endereco AND $80) <> 0 then
+            setbit(PORTC,7)
+        else
+            clearbit(PORTC,7)
+        end if
+
+        setbit(PORTC,6)
+        delay_us(5)
+        clearbit(PORTC,6)
+
+        endereco = endereco << 1
+
+    next i
+
+
+    ' Envia dado
+
+    for i = 0 to 7
+
+        if (valor AND $80) <> 0 then
+            setbit(PORTC,7)
+        else
+            clearbit(PORTC,7)
+        end if
+
+        setbit(PORTC,6)
+        delay_us(5)
+        clearbit(PORTC,6)
+
+        valor = valor << 1
+
+    next i
+
+    setbit(PORTC,2)
+
+end sub
+
+'================================================
+' INICIALIZA MAX7219
+'================================================
+
+sub procedure MAX_Init()
+
+    MAX_Write($0F,$00)
+    MAX_Write($09,$00)
+    MAX_Write($0B,$07)
+    MAX_Write($0A,$08)
+    MAX_Write($0C,$01)
+
+end sub
+
+
+'================================================
+' DIGITOS
+'================================================
+
+sub procedure MAX_Digito(dim posicao as byte, dim numero as byte)
+
+    if numero = 0 then
+        MAX_Write(posicao,$7E)
+    end if
+
+    if numero = 1 then
+        MAX_Write(posicao,$30)
+    end if
+
+    if numero = 2 then
+        MAX_Write(posicao,$6D)
+    end if
+
+    if numero = 3 then
+        MAX_Write(posicao,$79)
+    end if
+
+    if numero = 4 then
+        MAX_Write(posicao,$33)
+    end if
+
+    if numero = 5 then
+        MAX_Write(posicao,$5B)
+    end if
+
+    if numero = 6 then
+        MAX_Write(posicao,$5F)
+    end if
+
+    if numero = 7 then
+        MAX_Write(posicao,$70)
+    end if
+
+    if numero = 8 then
+        MAX_Write(posicao,$7F)
+    end if
+
+    if numero = 9 then
+        MAX_Write(posicao,$7B)
+    end if
+
+end sub
+
+
+'================================================
+' TRAÇO
+'================================================
+
+sub procedure MAX_Traco(dim posicao as byte)
+
+    MAX_Write(posicao,$01)
+
+end sub
+
+
+'================================================
+' LE SEGUNDO
+'================================================
+
+sub procedure Le_Segundo()
+
+    Soft_I2C_Start
+
+    Soft_I2C_Write($D0)
+
+    Soft_I2C_Write($00)
+
+    Soft_I2C_Start
+
+    Soft_I2C_Write($D1)
+
+    dado = Soft_I2C_Read(0)
+
+    Soft_I2C_Stop
+
+    segundo = BCD2Dec(dado AND $7F)
+
+end sub
+
+
+'================================================
+' LE MINUTO
+'================================================
+
+sub procedure Le_Minuto()
+
+    Soft_I2C_Start
+
+    Soft_I2C_Write($D0)
+
+    Soft_I2C_Write($01)
+
+    Soft_I2C_Start
+
+    Soft_I2C_Write($D1)
+
+    dado = Soft_I2C_Read(0)
+
+    Soft_I2C_Stop
+
+    minuto = BCD2Dec(dado AND $7F)
+
+end sub
+
+
+'================================================
+' LE HORA
+'================================================
+
+sub procedure Le_Hora()
+
+    Soft_I2C_Start
+
+    Soft_I2C_Write($D0)
+
+    Soft_I2C_Write($02)
+
+    Soft_I2C_Start
+
+    Soft_I2C_Write($D1)
+
+    dado = Soft_I2C_Read(0)
+
+    Soft_I2C_Stop
+
+    hora = BCD2Dec(dado AND $3F)
+
+end sub
+
+
+'================================================
+' MOSTRA HORA
+'================================================
+
+sub procedure Mostra_Hora()
+
+    '-------------------------------
+    ' HH
+    '-------------------------------
+
+    MAX_Digito(8,hora / 10)
+    MAX_Digito(7,hora mod 10)
+
+
+    '-------------------------------
+    ' -
+    '-------------------------------
+
+    MAX_Traco(6)
+
+
+    '-------------------------------
+    ' MM
+    '-------------------------------
+
+    MAX_Digito(5,minuto / 10)
+    MAX_Digito(4,minuto mod 10)
+
+
+    '-------------------------------
+    ' -
+    '-------------------------------
+
+    MAX_Traco(3)
+
+
+    '-------------------------------
+    ' SS
+    '-------------------------------
+
+    MAX_Digito(2,segundo / 10)
+    MAX_Digito(1,segundo mod 10)
+
+end sub
+
+sub procedure Mostra_Data()
+
+    MAX_Digito(1,dia / 10)
+    MAX_Digito(2,dia mod 10)
+
+    MAX_Traco(3)
+
+    MAX_Digito(4,mes / 10)
+    MAX_Digito(5,mes mod 10)
+
+    MAX_Traco(6)
+
+    MAX_Digito(7,ano / 10)
+    MAX_Digito(8,ano mod 10)
+
+end sub
+
+sub procedure Le_Data()
+
+    ' DIA
+    Soft_I2C_Start
+    Soft_I2C_Write($D0)
+    Soft_I2C_Write($04)
+
+    Soft_I2C_Start
+    Soft_I2C_Write($D1)
+
+    dado = Soft_I2C_Read(0)
+
+    Soft_I2C_Stop
+
+    dia = BCD2Dec(dado)
+
+
+    ' MES
+    Soft_I2C_Start
+    Soft_I2C_Write($D0)
+    Soft_I2C_Write($05)
+
+    Soft_I2C_Start
+    Soft_I2C_Write($D1)
+
+    dado = Soft_I2C_Read(0)
+
+    Soft_I2C_Stop
+
+    mes = BCD2Dec(dado AND $1F)
+
+
+    ' ANO
+    Soft_I2C_Start
+    Soft_I2C_Write($D0)
+    Soft_I2C_Write($06)
+
+    Soft_I2C_Start
+    Soft_I2C_Write($D1)
+
+    dado = Soft_I2C_Read(0)
+
+    Soft_I2C_Stop
+
+    ano = BCD2Dec(dado)
+
+end sub
+
+'================================================
+' BOTAO
+'================================================
+sub procedure Verifica_Botao()
+
+    botao = PORTA.1
+
+    if botao = 0 then
+
+        if botaoAnt = 1 then
+
+            if modo = 0 then
+                modo = 1
+            else
+                modo = 0
+            end if
+
+            delay_ms(250)
+
+        end if
+
+    end if
+
+    botaoAnt = botao
+
+end sub
+
+'================================================
+' ESCREVE A HORA OU DATA
+
+'================================================
+
+sub procedure RTC_Write(dim endereco as byte, dim valorRTC as byte)
+
+    Soft_I2C_Start
+    Soft_I2C_Write($D0)
+    Soft_I2C_Write(endereco)
+    Soft_I2C_Write(Dec2BCD(valorRTC))
+    Soft_I2C_Stop
+
+end sub
+
+'================================================
+' AGUARDA VALOR
+'================================================
+
+sub procedure Espera_Serial()
+
+    while USART_Data_Ready() = 0
+    wend
+
+end sub
+
+'================================================
+' SERIAL
+'================================================
+sub procedure Le_Serial()
+
+    dim comando as byte
+    dim d1 as byte
+    dim d2 as byte
+    dim valorRTC as byte
+
+    if USART_Data_Ready() = 1 then
+
+        comando = USART_Read()
+
+        '========================
+        ' H12 = HORA
+        '========================
+
+        if comando = "H" then
+
+            Espera_Serial()
+            d1 = USART_Read()
+
+            Espera_Serial()
+            d2 = USART_Read()
+
+            valorRTC = (d1 - 48) * 10
+            valorRTC = valorRTC + (d2 - 48)
+
+            if valorRTC <= 23 then
+                RTC_Write(Hours_Register,valorRTC)
+            end if
+
+        end if
+
+
+        '========================
+        ' M30 = MINUTO
+        '========================
+
+        if comando = "M" then
+
+            Espera_Serial()
+            d1 = USART_Read()
+
+            Espera_Serial()
+            d2 = USART_Read()
+
+            valorRTC = (d1 - 48) * 10
+            valorRTC = valorRTC + (d2 - 48)
+
+            if valorRTC <= 59 then
+                RTC_Write(Minutes_Register,valorRTC)
+            end if
+
+        end if
+
+
+        '========================
+        ' S00 = SEGUNDO
+        '========================
+
+        if comando = "S" then
+
+            Espera_Serial()
+            d1 = USART_Read()
+
+            Espera_Serial()
+            d2 = USART_Read()
+
+            valorRTC = (d1 - 48) * 10
+            valorRTC = valorRTC + (d2 - 48)
+
+            if valorRTC <= 59 then
+                RTC_Write(Seconds_Register,valorRTC)
+            end if
+
+        end if
+
+
+        '========================
+        ' D23 = DIA
+        '========================
+
+        if comando = "D" then
+
+            Espera_Serial()
+            d1 = USART_Read()
+
+            Espera_Serial()
+            d2 = USART_Read()
+
+            valorRTC = (d1 - 48) * 10
+            valorRTC = valorRTC + (d2 - 48)
+
+            if valorRTC >= 1 then
+                if valorRTC <= 31 then
+                    RTC_Write(Days_Register,valorRTC)
+                end if
+            end if
+
+        end if
+
+
+        '========================
+        ' E08 = MES
+        '========================
+
+        if comando = "E" then
+
+            Espera_Serial()
+            d1 = USART_Read()
+
+            Espera_Serial()
+            d2 = USART_Read()
+
+            valorRTC = (d1 - 48) * 10
+            valorRTC = valorRTC + (d2 - 48)
+
+            if valorRTC >= 1 then
+                if valorRTC <= 12 then
+                    RTC_Write(Month_Register,valorRTC)
+                end if
+            end if
+
+        end if
+
+
+        '========================
+        ' A26 = ANO
+        '========================
+
+        if comando = "A" then
+
+            Espera_Serial()
+            d1 = USART_Read()
+
+            Espera_Serial()
+            d2 = USART_Read()
+
+            valorRTC = (d1 - 48) * 10
+            valorRTC = valorRTC + (d2 - 48)
+
+            RTC_Write(Year_Register,valorRTC)
+
+        end if
+
+
+        '========================
+        ' W7 = DIA DA SEMANA
+        '========================
+
+        if comando = "W" then
+
+            Espera_Serial()
+            d1 = USART_Read()
+
+            valorRTC = d1 - 48
+
+            if valorRTC >= 1 then
+                if valorRTC <= 7 then
+                    RTC_Write(Week_Register,valorRTC)
+                end if
+            end if
+
+        end if
+
+    end if
+
+end sub
+
+'================================================
+' PRINCIPAL
+'================================================
+
+main:
+
+    '--------------------------------
+    ' DESABILITA ANALOGICO
+    '--------------------------------
+
+    ANSEL = $00
+    ANSELH = $00
+
+
+    '--------------------------------
+    ' I2C
+    '--------------------------------
+
+    TRISB.4 = 1
+    TRISB.6 = 1
+
+    Soft_I2C_Config(PORTB,4,6)
+
+
+    '--------------------------------
+    ' MAX7219
+    '--------------------------------
+
+    TRISC.2 = 0
+    TRISC.6 = 0
+    TRISC.7 = 0
+
+    PORTC = $00
+
+    setbit(PORTC,2)
+
+
+    '--------------------------------
+    ' INICIA MAX
+    '--------------------------------
+
+    MAX_Init()
+
+    Usart_Init(9600)
+
+    '--------------------------------
+    ' LOOP
+    '--------------------------------
+
+while true
+
+    Le_Segundo()
+    Le_Minuto()
+    Le_Hora()
+
+    Le_Data()
+    
+    Le_Serial()
+
+    Verifica_Botao()
+
+    if modo = 0 then
+        Mostra_Hora()
+    else
+        Mostra_Data()
+    end if
+    
+
+    delay_ms(100)
+
+wend
+
+end.
