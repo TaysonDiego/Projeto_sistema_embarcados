@@ -1,0 +1,608 @@
+program Final
+
+dim i        as byte
+dim linha    as byte[8]
+dim linha2   as byte[8]
+dim linha3   as byte[8]
+
+dim texto    as byte
+dim pontoA   as byte
+dim pontoB   as byte
+dim comando  as byte
+
+const Minutes_Register = 0x01
+const Hours_Register   = 0x02
+
+dim minuto  as integer
+dim hora    as integer
+
+dim dezena  as byte
+dim unidade as byte
+dim dezenaM as byte
+dim unidadeM as byte
+
+dim dezenaA  as byte
+dim unidadeA as byte
+dim dezenaB  as byte
+dim unidadeB as byte
+
+dim digito as byte[8]
+
+dim contador as byte
+
+sub procedure Envia_Byte(dim valor as byte)
+
+    dim b as byte
+
+    for b = 0 to 7
+
+        if (valor and %10000000) <> 0 then
+            setbit(PORTC, 7)
+        else
+            clearbit(PORTC, 7)
+        end if
+
+        setbit(PORTC, 6)
+        delay_us(2)
+
+        clearbit(PORTC, 6)
+        delay_us(2)
+
+        valor = valor << 1
+
+    next b
+
+end sub
+
+' ESCREVE NOS 3 MAX7219
+sub procedure MAX7219_Write_3(dim endereco as byte, dim valor1 as byte, dim valor2 as byte, dim valor3 as byte)
+
+    clearbit(PORTC, 2)
+
+    Envia_Byte(endereco)
+    Envia_Byte(valor3)
+
+    Envia_Byte(endereco)
+    Envia_Byte(valor2)
+
+    Envia_Byte(endereco)
+    Envia_Byte(valor1)
+
+    setbit(PORTC, 2)
+
+end sub
+
+
+' INICIALIZA MAX7219
+sub procedure Inicializa_MAX7219()
+
+    MAX7219_Write_3(0x09, 0x00, 0x00, 0x00)
+    MAX7219_Write_3(0x0A, 0x0F, 0x0F, 0x0F)
+    MAX7219_Write_3(0x0B, 0x07, 0x07, 0x07)
+    MAX7219_Write_3(0x0C, 0x01, 0x01, 0x01)
+    MAX7219_Write_3(0x0F, 0x00, 0x00, 0x00)
+
+end sub
+
+' APAGA MATRIZES
+sub procedure Limpa_Matriz()
+
+    for i = 1 to 8
+
+        MAX7219_Write_3(i, 0x00, 0x00, 0x00)
+
+    next i
+
+end sub
+
+' ATUALIZA DISPLAY
+sub procedure Atualiza_Display_3()
+
+    for i = 1 to 8
+
+        MAX7219_Write_3(i, linha[i-1], linha2[i-1], linha3[i-1])
+
+    next i
+
+end sub
+
+' DIGITO[0..7] = desenho de 4 bits
+sub procedure Numero_Hora(dim n as byte)
+
+    select case n
+
+        case 0
+            digito[0] = %010
+            digito[1] = %101
+            digito[2] = %101
+            digito[3] = %101
+            digito[4] = %101
+            digito[5] = %101
+            digito[6] = %101
+            digito[7] = %010
+
+        case 1
+            digito[0] = %010
+            digito[1] = %110
+            digito[2] = %010
+            digito[3] = %010
+            digito[4] = %010
+            digito[5] = %010
+            digito[6] = %010
+            digito[7] = %111
+
+        case 2
+            digito[0] = %111
+            digito[1] = %001
+            digito[2] = %001
+            digito[3] = %111
+            digito[4] = %100
+            digito[5] = %100
+            digito[6] = %100
+            digito[7] = %111
+
+        case 3
+            digito[0] = %111
+            digito[1] = %001
+            digito[2] = %001
+            digito[3] = %111
+            digito[4] = %001
+            digito[5] = %001
+            digito[6] = %001
+            digito[7] = %111
+
+        case 4
+            digito[0] = %101
+            digito[1] = %101
+            digito[2] = %101
+            digito[3] = %111
+            digito[4] = %001
+            digito[5] = %001
+            digito[6] = %001
+            digito[7] = %001
+
+        case 5
+            digito[0] = %111
+            digito[1] = %100
+            digito[2] = %100
+            digito[3] = %111
+            digito[4] = %001
+            digito[5] = %001
+            digito[6] = %001
+            digito[7] = %111
+
+        case 6
+            digito[0] = %111
+            digito[1] = %100
+            digito[2] = %100
+            digito[3] = %111
+            digito[4] = %101
+            digito[5] = %101
+            digito[6] = %101
+            digito[7] = %111
+
+        case 7
+            digito[0] = %111
+            digito[1] = %001
+            digito[2] = %001
+            digito[3] = %001
+            digito[4] = %001
+            digito[5] = %001
+            digito[6] = %001
+            digito[7] = %001
+
+        case 8
+            digito[0] = %111
+            digito[1] = %101
+            digito[2] = %101
+            digito[3] = %111
+            digito[4] = %101
+            digito[5] = %101
+            digito[6] = %101
+            digito[7] = %111
+
+        case 9
+            digito[0] = %111
+            digito[1] = %101
+            digito[2] = %101
+            digito[3] = %111
+            digito[4] = %001
+            digito[5] = %001
+            digito[6] = %001
+            digito[7] = %111
+
+    end select
+
+end sub
+
+
+'====================================================
+' X DO PLACAR
+'====================================================
+sub procedure X()
+
+    linha2[0] = %00000000
+    linha2[1] = %00100001
+    linha2[2] = %00010010
+    linha2[3] = %00001100
+    linha2[4] = %00001100
+    linha2[5] = %00010010
+    linha2[6] = %00100001
+    linha2[7] = %00000000
+
+end sub
+
+' G
+sub procedure g()
+
+    linha[0] = %00011110
+    linha[1] = %00100000
+    linha[2] = %00100000
+    linha[3] = %00100000
+    linha[4] = %00101110
+    linha[5] = %00100010
+    linha[6] = %00100010
+    linha[7] = %00011100
+
+end sub
+
+' O
+sub procedure o()
+
+    linha2[0] = %00011110
+    linha2[1] = %00100001
+    linha2[2] = %00100001
+    linha2[3] = %00100001
+    linha2[4] = %00100001
+    linha2[5] = %00100001
+    linha2[6] = %00100001
+    linha2[7] = %00011110
+
+end sub
+
+' L
+sub procedure l()
+
+    linha3[0] = %00100000
+    linha3[1] = %00100000
+    linha3[2] = %00100000
+    linha3[3] = %00100000
+    linha3[4] = %00100000
+    linha3[5] = %00100000
+    linha3[6] = %00100000
+    linha3[7] = %00111110
+
+end sub
+
+' PLACAR
+sub procedure Placar()
+
+    ' SEPARA OS PONTOS EM DEZENA E UNIDADE
+    dezenaA = pontoA / 10
+    unidadeA = pontoA mod 10
+
+    dezenaB = pontoB / 10
+    unidadeB = pontoB mod 10
+
+    ' LIMPA
+    for i = 0 to 7
+        linha[i] = 0
+        linha2[i] = 0
+        linha3[i] = 0
+    next i
+
+    ' PONTO A - DEZENA
+    Numero_Hora(dezenaA)
+
+    for i = 0 to 7
+        linha[i] = digito[i] << 4
+    next i
+
+    ' PONTO A - UNIDADE
+    Numero_Hora(unidadeA)
+
+    for i = 0 to 7
+        linha[i] = linha[i] or digito[i]
+    next i
+
+    ' X
+    X()
+
+    ' PONTO B - DEZENA
+    Numero_Hora(dezenaB)
+
+    for i = 0 to 7
+        linha3[i] = digito[i] << 4
+    next i
+
+    ' PONTO B - UNIDADE
+    Numero_Hora(unidadeB)
+
+    for i = 0 to 7
+        linha3[i] = linha3[i] or digito[i]
+    next i
+
+
+    Atualiza_Display_3()
+
+end sub
+
+' LEITURA DO DS1307
+sub procedure leitura_I2C()
+
+    Soft_I2C_Start
+    Soft_I2C_Write(0xD0)
+    Soft_I2C_Write(Minutes_Register)
+
+    Soft_I2C_Start
+    Soft_I2C_Write(0xD1)
+
+    minuto = bcd2dec(Soft_I2C_Read(0))
+
+    Soft_I2C_Stop
+
+
+    Soft_I2C_Start
+    Soft_I2C_Write(0xD0)
+    Soft_I2C_Write(Hours_Register)
+
+    Soft_I2C_Start
+    Soft_I2C_Write(0xD1)
+
+    hora = bcd2dec(Soft_I2C_Read(0))
+
+    Soft_I2C_Stop
+
+end sub
+
+' MOSTRA HORA
+sub procedure Mostra_Hora()
+
+    dezena = hora / 10
+    unidade = hora mod 10
+
+    dezenaM = minuto / 10
+    unidadeM = minuto mod 10
+
+    ' LIMPA
+    for i = 0 to 7
+
+        linha[i] = 0
+        linha2[i] = 0
+        linha3[i] = 0
+
+    next i
+
+    ' HORA - DEZENA
+    Numero_Hora(dezena)
+
+    for i = 0 to 7
+
+        linha[i] = digito[i] << 4
+
+    next i
+
+    ' HORA - UNIDADE
+    Numero_Hora(unidade)
+
+    for i = 0 to 7
+
+        linha[i] = linha[i] or digito[i]
+
+    next i
+
+    ' DOIS PONTOS
+    linha2[0] = %00000000
+    linha2[1] = %00001100
+    linha2[2] = %00001100
+    linha2[3] = %00000000
+    linha2[4] = %00000000
+    linha2[5] = %00001100
+    linha2[6] = %00001100
+    linha2[7] = %00000000
+
+    ' MINUTO - DEZENA
+    Numero_Hora(dezenaM)
+
+    for i = 0 to 7
+
+        linha3[i] = digito[i] << 4
+
+    next i
+
+    ' MINUTO - UNIDADE
+    Numero_Hora(unidadeM)
+
+    for i = 0 to 7
+
+        linha3[i] = linha3[i] or digito[i]
+
+    next i
+
+
+    Atualiza_Display_3()
+
+end sub
+
+' MOSTRA A HORA DURANTE 5 SEGUNDOS
+sub procedure Hora_Automatica()
+
+    leitura_I2C()
+
+    Mostra_Hora()
+
+    delay_ms(5000)
+
+    Placar()
+
+end sub
+
+main:
+
+    ANSEL  = %00000000
+    ANSELH = %00000000
+
+    TRISC = %00000000
+    TRISA = %11111111
+    TRISB = %11110000
+
+    PORTC = %00000000
+
+    setbit(PORTC, 2)
+
+    delay_ms(200)
+
+    Inicializa_MAX7219()
+
+    delay_ms(50)
+
+    Limpa_Matriz()
+
+    delay_ms(50)
+
+    pontoA = 0
+    pontoB = 0
+
+    Placar()
+
+    Usart_init(9600)
+
+    Soft_I2C_Config(PORTB,4,6)
+
+    contador = 0
+
+    while TRUE
+
+        if usart_data_ready() > 0 then
+
+            texto = usart_read()
+
+            usart_write(texto)
+
+            ' PONTO A
+            if (texto = "A") or (texto = "a") then
+
+                while usart_data_ready() = 0
+                wend
+
+                comando = usart_read()
+
+                USART_WRITE(COMANDO)
+
+
+                if comando = "+" then
+
+                    if pontoA < 99 then
+                        inc(pontoA)
+                    end if
+
+                    Placar()
+
+                end if
+
+
+                if comando = "-" then
+
+                    if pontoA > 0 then
+                        dec(pontoA)
+                    end if
+
+                    Placar()
+
+                end if
+
+            end if
+
+            ' PONTO B
+            if (texto = "B") or (texto = "b") then
+
+                while usart_data_ready() = 0
+                wend
+
+                comando = usart_read()
+
+                USART_WRITE(COMANDO)
+
+
+                if comando = "+" then
+
+                    if pontoB < 99 then
+                        inc(pontoB)
+                    end if
+
+                    Placar()
+
+                end if
+
+
+                if comando = "-" then
+
+                    if pontoB > 0 then
+                        dec(pontoB)
+                    end if
+
+                    Placar()
+
+                end if
+
+            end if
+
+            ' RESET
+            if (texto = "R") or (texto = "r") then
+
+                pontoA = 0
+                pontoB = 0
+
+                Placar()
+
+            end if
+
+            ' GOL
+            if (texto = "G") or (texto = "g") then
+
+                Limpa_Matriz()
+
+                g()
+                o()
+                l()
+
+                Atualiza_Display_3()
+
+                delay_ms(5000)
+
+                Placar()
+
+            end if
+
+            ' HORA MANUAL
+            if (texto = "H") or (texto = "h") then
+
+                Limpa_Matriz()
+
+                leitura_I2C()
+
+                Mostra_Hora()
+
+            end if
+
+        end if
+
+        ' CONTADOR DE 30 SEGUNDOS
+        ' Cada passagem = aproximadamente 1 segundo
+        delay_ms(1000)
+
+        inc(contador)
+
+        ' A CADA 30 SEGUNDOS
+        if contador >= 30 then
+
+            contador = 0
+
+            Hora_Automatica()
+
+        end if
+
+
+    wend
+
+end.
